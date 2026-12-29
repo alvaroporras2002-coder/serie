@@ -1,13 +1,22 @@
-const CACHE = 'serie-personal-v4';
-const PHOTO_ASSETS = Array.from({length:20}, (_, i) => './media/fotos-'+String(i+1).padStart(2,'0')+'.js');
+importScripts('./media/neon/catalogo.js');
+
+const CACHE = 'serie-personal-v5';
+const DEMOS = self.SERIE_NEON.map(([, id]) => './media/neon/' + id + '.webp');
 const ASSETS = [
-  './index.html', './app.css?v=4', './plan.js', './training.js', './data.js', './app.js?v=4', './manifest.webmanifest',
-  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
-  './media/hero.webp', './media/catalogo.webp', ...PHOTO_ASSETS
+  './index.html', './app.css?v=5', './plan.js', './training.js', './data.js', './app.js?v=5', './manifest.webmanifest',
+  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './media/neon/catalogo.js',
+  ...DEMOS
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // Bound concurrency on mobile while preserving the entire library offline.
+    for (let index = 0; index < ASSETS.length; index += 12) {
+      await cache.addAll(ASSETS.slice(index, index + 12));
+    }
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(

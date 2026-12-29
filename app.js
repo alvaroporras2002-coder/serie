@@ -117,20 +117,25 @@ function copyPrevious() {
   toast('Se copiaron las cargas y repeticiones disponibles.');
 }
 
-function photoMarkup(name, className, label) {
-  const image = globalThis.SERIE_PHOTOS?.[name];
-  return image ? `<div class="${className}" role="img" aria-label="${esc(label)}" style="background-image:url(${image})"></div>` : '';
+function exerciseArt(name, className, label = '') {
+  const id = exerciseArtIds.get(name);
+  if (!id) return '';
+  const accessibility = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
+  const direction = continuousExercises.has(name) ? ' data-continuous' : '';
+  return `<div class="${className}"${direction} ${accessibility}>
+    <div class="neon-cell" style="--exercise-image:url(./media/neon/${id}.webp)"></div>
+  </div>`;
 }
 
 function demoMarkup(name) {
-  const photo = photoMarkup(name, 'photo-frame exercise-loop', 'Demostración en bucle de '+name);
-  return photo ? '<figure class="exercise-demo">'+photo+'</figure>' :
+  const art = exerciseArt(name, 'exercise-loop', 'Demostración en bucle de '+name);
+  return art ? '<figure class="exercise-demo">'+art+'</figure>' :
     card('Demostración','<p>La demostración no está disponible.</p>');
 }
 
 function routineCard(plan) {
   const [title, names, meta] = plan;
-  return '<article class="routine-cover">'+photoMarkup(names[0], 'routine-photo', names[0])+
+  return '<article class="routine-cover">'+exerciseArt(names[0], 'routine-art')+
     '<div class="routine-copy"><h2>'+esc(title.replace(/^Día \d+ · /,''))+'</h2>'+
     '<div class="routine-meta"><span>'+names.length+' ejercicios</span><span>'+
     (meta ? meta.minutes+' min' : '3 series por ejercicio')+'</span></div></div></article>';
@@ -176,6 +181,12 @@ const plans=[
 const initial={mode:'sistema',accent:'azul',scans:[],goal:'Composición corporal',days:3,rest:90,plan:0,work:null,history:[],measures:[],last:null,routines:[],schedule:[],customExercises:[],favorites:[],exerciseNotes:{}};
 let state;try{state={...initial,...JSON.parse(localStorage.getItem('serie-v1')||'{}')}}catch{state={...initial}}
 const catalog=[...baseCatalog,...state.customExercises];
+const exerciseArtIds = new Map(globalThis.SERIE_NEON);
+const continuousExercises = new Set([
+  ...groups.Cardio.split('|').filter(name => name !== 'Máquina de remo'),
+  'Caminata del granjero',
+  'Caminata unilateral'
+]);
 let storageIssue=false;
 function save(){
  try{localStorage.setItem('serie-v1',JSON.stringify(state));storageIssue=false}
@@ -340,7 +351,7 @@ function catalogRows() {
   el.innerHTML='<p class="catalog-count">'+matches.length+' ejercicios</p>'+
     '<div class="exercise-grid">'+matches.slice(start,start+pageSize).map(({name, group, i})=>
       `<button class="exercise-tile" onclick="inspect(${i})">
-        ${photoMarkup(name,'exercise-thumb',name)}
+        ${exerciseArt(name,'exercise-thumb')}
         <span><strong>${esc(name)}</strong><small>${esc(group)}</small></span>
       </button>`).join('')+'</div>'+
     (pages>1?`<div class="pagination">
@@ -406,7 +417,8 @@ case 'ajustes': {
 break;
 case 'hoy':
 html=heading('','Hoy',state.profile?esc(state.profile.equipment)+' · '+esc(state.profile.minutes)+' por sesión':'Tu rutina y tus registros en un solo lugar.')+
-'<section class="hero"><div class="eyebrow">'+(state.work?'Sesión en curso':'Rutina seleccionada')+'</div><h2>'+esc(state.work?.title||plan[0])+'</h2><p>'+(state.work?.items.length||plan[1].length)+' ejercicios · '+esc(state.goal)+'</p>'+button(state.work?'Retomar sesión':'Empezar sesión','start()','primary')+'</section>'+
+'<section class="hero">'+exerciseArt(state.work?.items[state.work.idx]?.name||plan[1][0],'routine-art')+
+'<div class="hero-copy"><div class="eyebrow">'+(state.work?'Sesión en curso':'Rutina seleccionada')+'</div><h2>'+esc(state.work?.title||plan[0])+'</h2><p>'+(state.work?.items.length||plan[1].length)+' ejercicios · '+esc(state.goal)+'</p>'+button(state.work?'Retomar sesión':'Empezar sesión','start()','primary')+'</div></section>'+
 '<div class="section-label">Tu actividad</div><div class="grid">'+metric('Sesiones guardadas',state.history.length)+metric('Días previstos por semana',state.days)+'</div>'+
 row('Ver mis rutinas','Elegí la próxima sesión',"go('rutinas')")+row('Calendario','Revisá tus rutinas programadas',"go('calendario')")+row('Registrar peso y cintura','Añadí una medición actual',"go('medidas')");
 break;
@@ -433,7 +445,7 @@ const next=state.work.items[state.work.idx+1];
 html=heading('Sesión activa',esc(state.work.title), (state.work.idx+1)+' de '+state.work.items.length+' ejercicios')+
 workoutProgress(state.work)+
 '<div class="section-label">Ejercicio actual</div>'+
-'<article class="current-exercise">'+photoMarkup(item.name,'routine-photo',item.name)+'<div><h2>'+esc(item.name)+'</h2><p>'+item.sets.filter(set=>set.done).length+' de '+item.sets.length+' series completas</p></div></article>'+
+'<article class="current-exercise">'+exerciseArt(item.name,'routine-art exercise-loop','Demostración en bucle de '+item.name)+'<div><h2>'+esc(item.name)+'</h2><p>'+item.sets.filter(set=>set.done).length+' de '+item.sets.length+' series completas</p></div></article>'+
 button('Registrar series','openItem('+state.work.idx+')','primary wide')+
 (next?row('Siguiente · '+esc(next.name),next.sets.length+' series','openItem('+(state.work.idx+1)+')'):'')+
 (state.work.idx>0?button('‹ Ejercicio anterior','openItem('+(state.work.idx-1)+')','wide'):'')+
