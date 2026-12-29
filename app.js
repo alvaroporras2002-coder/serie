@@ -129,8 +129,9 @@ function demoMarkup(name) {
 function routineCard(plan) {
   const [title, names, meta] = plan;
   return '<article class="routine-cover">'+photoMarkup(names[0], 'routine-photo', names[0])+
-    '<div class="routine-copy"><h2>'+esc(title.replace(/^Día \d+ · /,''))+'</h2><p>'+
-    names.length+' ejercicios · '+(meta ? meta.minutes+' min' : '3 series por ejercicio')+'</p></div></article>';
+    '<div class="routine-copy"><h2>'+esc(title.replace(/^Día \d+ · /,''))+'</h2>'+
+    '<div class="routine-meta"><span>'+names.length+' ejercicios</span><span>'+
+    (meta ? meta.minutes+' min' : '3 series por ejercicio')+'</span></div></div></article>';
 }
 
 function routineDays(options, selected) {
@@ -246,7 +247,16 @@ function addRest(){
  else timer.deadline=Math.max(Date.now(),timer.deadline)+15000;
  save();render();
 }
-setInterval(()=>{const el=document.querySelector('#clock');if(el)el.textContent=clock()},250);
+function timerAngle() {
+  return Math.min(1,seconds()/restLength())*360+'deg';
+}
+
+setInterval(()=>{
+  const el=document.querySelector('#clock');
+  if(!el)return;
+  el.textContent=clock();
+  document.querySelector('.timer-ring')?.style.setProperty('--progress',timerAngle());
+},250);
 function inspect(i){chosen=i;exerciseBack='catalogo';go('ejercicio')}
 function swap(i){const item=state.work.items[state.work.idx];if(item.sets.some(s=>s.done)){toast('Este ejercicio ya tiene series guardadas.');return}item.name=catalog[i].name;item.sets=item.sets.map(()=>({kg:'',reps:'',done:false}));save();go('series')}
 function addScan(event){
@@ -310,6 +320,25 @@ async function shareWorkout(){
  link.href=file;link.download='SERIE-'+s.date+'.txt';link.click();
  setTimeout(()=>URL.revokeObjectURL(file),1000);
 }
+function weeklyActivity() {
+  const today=new Date(iso()+'T12:00:00');
+  const dateFormatter=new Intl.DateTimeFormat('es-CR',{weekday:'short'});
+  const keyFormatter=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit'});
+  const counts=new Map();
+  for(const session of state.history)counts.set(session.date,(counts.get(session.date)||0)+1);
+  const days=Array.from({length:7},(_,i)=>{
+    const date=new Date(today);
+    date.setDate(today.getDate()+i-6);
+    return {label:dateFormatter.format(date).replace('.', ''),count:counts.get(keyFormatter.format(date))||0};
+  });
+  const maximum=Math.max(1,...days.map(day=>day.count));
+  const total=days.reduce((sum,day)=>sum+day.count,0);
+  return '<section class="card activity-chart"><h2>Actividad</h2><strong class="chart-count">'+total+'</strong><p class="chart-caption">Sesiones en los últimos 7 días</p>'+
+    '<div class="activity-bars">'+days.map(({label,count})=>
+      `<div class="activity-bar" role="img" aria-label="${esc(label)}: ${count} sesiones" data-empty="${!count}"><i style="--height:${count?Math.round(count/maximum*52):4}px"></i><span>${esc(label)}</span></div>`
+    ).join('')+'</div></section>';
+}
+
 function render(){
 notice='';let html='';
 main.dataset.page=page;
@@ -368,7 +397,10 @@ card('Última vez','<p>'+(prev?summary(prev):'Todavía no tenés registros para 
 '<div class="split">'+route('Ver sesión','entreno')+button('Ver demostración','techniqueFromSession()')+(item.sets.some(s=>s.done)?'':route('Sustituir ejercicio','cambio'))+'</div>';
 break}
 case 'descanso':
-html=heading('Entre series','Descanso',esc(item.name))+card('Temporizador','<div class="timer"><div id="clock" class="clock">'+clock()+'</div><p>'+restLength()+' segundos configurados</p></div><div class="split">'+button(state.work?.timer?.paused?'Continuar':'Pausar','pause()')+button('+15 s','addRest()')+button('Reiniciar','resetTimer();render()')+'</div>')+route('Volver a mis series','series','primary wide');
+html=heading('Entre series','Descanso',esc(item.name))+
+'<section class="card timer-card"><div class="timer-ring" style="--progress:'+timerAngle()+'"><div class="timer-core"><div id="clock" class="clock" aria-label="Tiempo restante">'+clock()+'</div><p>'+restLength()+' segundos por serie</p></div></div>'+
+'<div class="split">'+button(state.work?.timer?.paused?'Continuar':'Pausar','pause()')+button('+15 s','addRest()')+button('Reiniciar','resetTimer();render()')+'</div></section>'+
+route('Volver a mis series','series','primary wide');
 break;
 case 'catalogo':
 html=heading('','Ejercicios','Biblioteca de '+catalog.length+' movimientos')+
@@ -396,7 +428,7 @@ const m=state.measures[0], cutoff=new Date(iso()+'T00:00:00');cutoff.setDate(cut
 const week=state.measures.filter(v=>new Date(v.date+'T00:00:00')>=cutoff);
 const latest=state.history[0], seen=new Set();
 const lifting=state.history.flatMap(s=>s.items.map(item=>({item,date:s.date}))).filter(({item})=>{if(seen.has(item.name))return false;seen.add(item.name);return true}).slice(0,8);
-html=heading('','Progreso','Revisá medidas corporales y cargas registradas.')+'<div class="grid">'+metric('Peso medio · últimos 7 días',week.length?fmt(week.reduce((n,x)=>n+x.kg,0)/week.length)+' kg':'—')+metric('Última cintura',m?fmt(m.waist)+' cm':'—')+'</div>'+
+html=heading('','Progreso','Revisá medidas corporales y cargas registradas.')+weeklyActivity()+'<div class="grid">'+metric('Peso medio · últimos 7 días',week.length?fmt(week.reduce((n,x)=>n+x.kg,0)/week.length)+' kg':'—')+metric('Última cintura',m?fmt(m.waist)+' cm':'—')+'</div>'+
 route('Registrar medidas','medidas','primary wide')+
 card('Cargas recientes',lifting.length?lifting.map(({item,date})=>'<p><strong>'+esc(item.name)+'</strong><br>'+date+' · '+summary(item)+'</p>').join('<br>'):'<p>Tus ejercicios aparecerán al guardar una sesión.</p>')+
 (latest?row('Última sesión',esc(latest.title),"go('resumen')"):'')+
