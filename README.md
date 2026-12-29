@@ -29,3 +29,14 @@ Los registros viven en el almacenamiento local del navegador. En HTTPS o localho
 - `app.js` conecta el perfil, los ejercicios, las sesiones y los registros.
 - `media/` contiene fotografías sintéticas de demostración y secuencias del catálogo.
 - `sw.js` y `manifest.webmanifest` habilitan la experiencia instalable.
+
+## Flujos del rediseño web
+
+- **Rutinas** permite crear, duplicar y editar plantillas, ordenar ejercicios, ajustar series, repeticiones y descanso, y definir superseries de dos ejercicios consecutivos del mismo bloque. Las plantillas se pueden exportar e importar como JSON.
+- **Calendario** guarda una copia de cada rutina programada y permite moverla o iniciarla.
+- **Series** permite precargar cargas previas, usar controles rápidos, agregar o duplicar filas, registrar tipo y RIR, y reabrir una serie para corregirla. La sesión admite ejercicios y notas añadidos durante el entrenamiento.
+- **Progreso** enlaza al historial editable. El panel resume volumen por fecha, series por músculo y tendencias de peso o cintura. Cada ficha muestra carga por rango de repeticiones y sesiones recientes. InBody permite comparar los dos últimos registros.
+- **Ejercicios** admite favoritos, movimientos propios y algunos sinónimos bilingües. Las demostraciones incluidas conservan el bucle automático.
+- **Ajustes → Respaldo y exportación** permite descargar un respaldo JSON de rutinas, calendario, biblioteca, historial y medidas seleccionadas, y combinarlo con registros existentes. También exporta series y medidas a CSV por separado. El respaldo no incluye el borrador de entrenamiento en curso ni ajustes del dispositivo.
+
+La planificación es local y el calendario no genera notificaciones del sistema. Las integraciones de Apple Salud, Apple Watch, Live Activities, sincronización y demás propuestas del PDF requieren trabajo adicional.

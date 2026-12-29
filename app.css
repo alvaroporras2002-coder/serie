@@ -283,3 +283,35 @@ main[data-page=rutina] .routine-copy h2 { display:none; }
 @media(prefers-reduced-motion:no-preference) {
   nav button,.day-picker button { transition:background-color .16s ease,color .16s ease; }
 }
+
+/* Training editor and durable session controls */
+.edit-item { border:1px solid var(--line);border-radius:14px;padding:10px;margin:15px 0;min-width:0 }
+.edit-item legend { font-weight:780;padding-inline:5px }
+.triple { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px }
+.triple input { width:100%;min-width:0;padding-inline:7px }
+textarea {
+  font:inherit;display:block;width:100%;resize:vertical;min-height:76px;margin-top:6px;
+  color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px
+}
+textarea:focus-visible { outline:2px solid var(--accent);outline-offset:2px }
+.check-row { display:flex;align-items:center;min-height:44px;gap:10px;font-weight:700 }
+.check-row input { width:21px;min-height:21px;margin:0;accent-color:var(--accent) }
+.set-card { margin-top:12px }
+.set-complete { border-color:var(--accent) }
+.series-line { display:flex;justify-content:space-between;align-items:center;gap:5px }
+.series-line span { color:var(--accent);font-size:.78rem;font-weight:750 }
+.stepper-control { min-width:0 }
+.stepper-control label { margin:4px 0;font-weight:720 }
+.stepper { display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:2px }
+.stepper button { padding:0;min-width:0;border-radius:10px }
+.stepper input { width:100%;min-width:0;margin:0;text-align:center;padding:2px;appearance:textfield }
+.stepper input::-webkit-inner-spin-button { appearance:none }
+.record-list { padding-left:20px;line-height:1.5 }
+.record-list li+li { margin-top:7px }
+.set-card summary { min-height:44px;padding-block:12px;cursor:pointer }
+.set-card .wide { margin-top:4px }
+@media(max-width:360px) { .set-card .grid { grid-template-columns:1fr } }
+.trend-rows { display:grid;gap:8px;margin-block:10px }
+.trend-row { display:grid;grid-template-columns:5.35rem minmax(0,1fr) auto;gap:6px;align-items:center;font-size:.75rem }
+.trend-row strong { font-variant-numeric:tabular-nums }
+.trend-row i { width:var(--width);min-height:7px;display:block;border-radius:9px;background:var(--accent) }
