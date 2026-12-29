@@ -1,13 +1,13 @@
-const CACHE = 'serie-personal-v1';
+const CACHE = 'serie-personal-v2';
 const PHOTO_ASSETS = Array.from({length:20}, (_, i) => './media/fotos-'+String(i+1).padStart(2,'0')+'.js');
 const ASSETS = [
-  './index.html', './app.css', './plan.js', './app.js', './manifest.webmanifest',
+  './index.html', './app.css?v=2', './plan.js', './app.js?v=2', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
   './media/hero.webp', './media/catalogo.webp', ...PHOTO_ASSETS
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(

@@ -11,7 +11,7 @@ const groups={
 const catalog=Object.entries(groups).flatMap(([group,names])=>names.split('|').map(name=>({name,group})));
 
 let profileStep = 0;
-let photoTimer;
+
 
 function profileDraft() {
   return state.draft ||= { ...(state.profile || DEFAULT_PROFILE) };
@@ -115,43 +115,41 @@ function copyPrevious() {
   toast('Se copiaron las cargas y repeticiones disponibles.');
 }
 
-function demoMarkup(exerciseName) {
-  const image = globalThis.SERIE_PHOTOS?.[exerciseName];
-  if (!image) return card('Demostración','<p>La secuencia fotográfica no está disponible.</p>');
-  return `<figure class="card exercise-demo">
-    <div class="photo-frame" role="img" aria-label="Secuencia de ${esc(exerciseName)}, foto 1 de 5" style="background-image:url(${image})" data-label="${esc(exerciseName)}" data-frame="0"></div>
-    <figcaption class="demo-footer"><strong>Secuencia de 5 fotos</strong><span id="photo-count" aria-live="polite">1 / 5</span></figcaption>
-    <div class="photo-controls">
-      <button onclick="photoStep(-1)" aria-label="Foto anterior">←</button>
-      <button id="photo-play" onclick="togglePhotos()">Reproducir</button>
-      <button onclick="photoStep(1)" aria-label="Foto siguiente">→</button>
-    </div>
-  </figure>`;
+function photoMarkup(name, className, label) {
+  const image = globalThis.SERIE_PHOTOS?.[name];
+  return image ? `<div class="${className}" role="img" aria-label="${esc(label)}" style="background-image:url(${image})"></div>` : '';
 }
 
-function photoStep(delta, manual = true) {
-  const image = document.querySelector('.photo-frame');
-  if (!image) return;
-  if (manual && photoTimer) togglePhotos();
-  const frame = (Number(image.dataset.frame)+delta+5)%5;
-  image.dataset.frame = frame;
-  image.style.backgroundPositionX = (frame * 25)+'%';
-  image.setAttribute('aria-label', `Secuencia de ${image.dataset.label}, foto ${frame+1} de 5`);
-  document.querySelector('#photo-count').textContent = (frame+1)+' / 5';
+function demoMarkup(name) {
+  const photo = photoMarkup(name, 'photo-frame exercise-loop', 'Demostración en bucle de '+name);
+  return photo ? '<figure class="exercise-demo">'+photo+'</figure>' :
+    card('Demostración','<p>La demostración no está disponible.</p>');
 }
 
-function togglePhotos() {
-  const button = document.querySelector('#photo-play');
-  if (photoTimer) {
-    clearInterval(photoTimer);
-    photoTimer = undefined;
-    if (button) button.textContent = 'Reproducir';
-  } else if (button) {
-    button.textContent = 'Pausar';
-    photoTimer = setInterval(() => photoStep(1, false), 700);
-  }
+function routineCard(plan) {
+  const [title, names, meta] = plan;
+  return '<article class="routine-cover">'+photoMarkup(names[0], 'routine-photo', names[0])+
+    '<div class="routine-copy"><h2>'+esc(title.replace(/^Día \d+ · /,''))+'</h2><p>'+
+    names.length+' ejercicios · '+(meta ? meta.minutes+' min' : '3 series por ejercicio')+'</p></div></article>';
 }
 
+function routineDays(options, selected) {
+  return '<div class="day-picker" aria-label="Días de entrenamiento">'+options.map((_,i)=>
+    `<button aria-pressed="${i===selected}" onclick="selectRoutineDay(${i})">Día ${i+1}</button>`).join('')+'</div>';
+}
+
+function selectRoutineDay(index) {
+  state.plan=index;
+  save();
+  render();
+  document.querySelector('.day-picker [aria-pressed="true"]')?.focus();
+}
+
+function workoutProgress(work) {
+  const sets=work.items.flatMap(item=>item.sets);
+  const done=sets.filter(set=>set.done).length;
+  return `<div class="work-progress"><span>${done} de ${sets.length} series</span><progress value="${done}" max="${sets.length}" aria-label="Series completadas"></progress></div>`;
+}
 let exerciseBack='catalogo';
 function techniqueFromSession(){
  const name=state.work.items[state.work.idx].name;
@@ -201,6 +199,7 @@ document.querySelector('#settings-icon').innerHTML=icon('settings');
 const titles={inicio:'Configuración inicial',hoy:'Hoy',rutinas:'Rutinas',rutina:'Detalle de rutina',entreno:'Entrenamiento activo',series:'Registro de series',descanso:'Descanso',catalogo:'Catálogo',ejercicio:'Ficha de ejercicio',cambio:'Sustitución',resumen:'Resumen de sesión',progreso:'Progreso',medidas:'Registrar medidas',inbody:'Historial InBody',ajustes:'Ajustes'};
 const pages=Object.keys(titles);const tabs=[['hoy','⌂','Hoy'],['rutinas','▤','Rutinas'],['catalogo','⊞','Ejercicios'],['progreso','↗','Progreso'],['inbody','◉','InBody']];
 let page='hoy', chosen=1, filter='', query='', notice='';
+let catalogPage=0;
 profileStep=Math.min(PROFILE_STEPS.length,Math.max(0,Number(state.profileStep)||0));
 const main=document.querySelector('#main');
 const heading=(label,title,sub='')=>'<div class="eyebrow">'+label+'</div><h1>'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'');
@@ -260,7 +259,46 @@ function addScan(event){
  save();render();toast('Prueba guardada.');
 }
 function measure(event){event.preventDefault();const f=new FormData(event.target);const record={date:f.get('date'),kg:Number(f.get('kg')),waist:Number(f.get('waist'))};state.measures=state.measures.filter(m=>m.date!==record.date);state.measures.push(record);state.measures.sort((a,b)=>b.date.localeCompare(a.date));save();go('progreso')}
-function catalogRows(){const el=document.querySelector('#results');if(!el)return;const found=catalog.map((item,i)=>({...item,i})).filter(e=>(!filter||e.group===filter)&&e.name.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(query.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'')));el.innerHTML='<p>'+found.length+' ejercicios</p>'+found.map(e=>row(esc(e.name),esc(e.group),'inspect('+e.i+')')).join('');if(!found.length)el.innerHTML+='<p>Probá otro nombre o grupo muscular.</p>'}
+function normalizeSearch(value) {
+  return value.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+}
+
+function changeCatalogPage(delta) {
+  catalogPage += delta;
+  catalogRows();
+  document.querySelector('#results').focus({preventScroll:true});
+}
+
+function updateCatalog(field, value) {
+  if(field==='query') query=value;
+  else filter=value;
+  catalogPage=0;
+  catalogRows();
+}
+
+function catalogRows() {
+  const el=document.querySelector('#results');
+  if(!el)return;
+  const term=normalizeSearch(query);
+  const matches=catalog.map((item,i)=>({...item,i})).filter(item=>
+    (!filter||item.group===filter)&&normalizeSearch(item.name).includes(term));
+  if(!matches.length){el.innerHTML='<p class="card">No encontramos ejercicios con esos filtros.</p>';return}
+  const pageSize=6;
+  const pages=Math.ceil(matches.length/pageSize);
+  catalogPage=Math.max(0,Math.min(pages-1,catalogPage));
+  const start=catalogPage*pageSize;
+  el.innerHTML='<p class="catalog-count">'+matches.length+' ejercicios</p>'+
+    '<div class="exercise-grid">'+matches.slice(start,start+pageSize).map(({name, group, i})=>
+      `<button class="exercise-tile" onclick="inspect(${i})">
+        ${photoMarkup(name,'exercise-thumb',name)}
+        <span><strong>${esc(name)}</strong><small>${esc(group)}</small></span>
+      </button>`).join('')+'</div>'+
+    (pages>1?`<div class="pagination">
+      <button onclick="changeCatalogPage(-1)" ${catalogPage===0?'disabled':''}>Anterior</button>
+      <span>Página ${catalogPage+1} de ${pages}</span>
+      <button onclick="changeCatalogPage(1)" ${catalogPage===pages-1?'disabled':''}>Siguiente</button>
+    </div>`:'');
+}
 function choices(list,current){return list.map(x=>'<option '+(String(x)===String(current)?'selected':'')+'>'+esc(x)+'</option>').join('')}
 async function shareWorkout(){
  const s=state.last;
@@ -274,7 +312,10 @@ async function shareWorkout(){
 }
 function render(){
 notice='';let html='';
-const plan=plans[state.plan], item=state.work?.items[state.work.idx], ex=catalog[chosen];
+main.dataset.page=page;
+const options=currentPlans();
+const selected=options[state.plan] ? state.plan : 0;
+const plan=options[selected], item=state.work?.items[state.work.idx], ex=catalog[chosen];
 switch(page){
 case 'inicio':
  html=profileMarkup();
@@ -283,46 +324,62 @@ case 'ajustes': {
  const modes=[['sistema','Sistema'],['light','Claro'],['dark','Oscuro']];
  const modeButtons=modes.map(([id,label])=>`<button data-choice="${id}" aria-pressed="${state.mode===id}" onclick="appearance('mode','${id}')">${label}</button>`).join('');
  const colorButtons=palettes.map(([id,label,color])=>`<button data-choice="${id}" aria-pressed="${state.accent===id}" onclick="appearance('accent','${id}')"><i style="--swatch:${color}">${state.accent===id?'✓':''}</i>${label}</button>`).join('');
- html=heading('Personalización','Apariencia','Elegí el estilo que querés llevar al gimnasio.')+card('Tema y color','<div class="segmented">'+modeButtons+'</div><div class="swatches">'+colorButtons+'</div>')+card('Plan personalizado','<p>'+esc(state.goal)+' · '+state.days+' días por semana</p>'+button('Editar mis respuestas','openProfile()','wide'));
+ html=heading('','Ajustes','Elegí el estilo que querés llevar al gimnasio.')+card('Tema y color','<div class="segmented">'+modeButtons+'</div><div class="swatches">'+colorButtons+'</div>')+card('Plan personalizado','<p>'+esc(state.goal)+' · '+state.days+' días por semana</p>'+button('Editar mis respuestas','openProfile()','wide'));
  html+=card('Pantalla de inicio','<p>Desde la versión alojada, abrí SERIE en Safari y elegí Compartir → Añadir a pantalla de inicio → Abrir como app web.</p>');
  html+=route('Ver configuración inicial','inicio','wide');
 }
 break;
 case 'hoy':
-html=heading('Entrenamiento','Tu próxima serie',state.profile?esc(state.profile.equipment)+' · '+esc(state.profile.minutes)+' por sesión':'Tu rutina y tus registros en un solo lugar.')+
+html=heading('','Hoy',state.profile?esc(state.profile.equipment)+' · '+esc(state.profile.minutes)+' por sesión':'Tu rutina y tus registros en un solo lugar.')+
 '<section class="hero"><div class="eyebrow">'+(state.work?'Sesión en curso':'Rutina seleccionada')+'</div><h2>'+esc(state.work?.title||plan[0])+'</h2><p>'+(state.work?.items.length||plan[1].length)+' ejercicios · '+esc(state.goal)+'</p>'+button(state.work?'Retomar sesión':'Empezar sesión','start()','primary')+'</section>'+
-'<div class="grid">'+metric('Sesiones guardadas',state.history.length)+metric('Días previstos por semana',state.days)+'</div>'+
+'<div class="section-label">Tu actividad</div><div class="grid">'+metric('Sesiones guardadas',state.history.length)+metric('Días previstos por semana',state.days)+'</div>'+
 row('Ver mis rutinas','Elegí la próxima sesión',"go('rutinas')")+row('Registrar peso y cintura','Añadí una medición actual',"go('medidas')");
 break;
 case 'rutinas':
-html=heading('Plan de gimnasio','Tus rutinas','Elegí una plantilla según lo que querés entrenar hoy.')+options.map((plan,i)=>row(esc(plan[0]),planInfo(plan),'openPlan('+i+')')).join('');
+html=heading('','Rutinas',options.length+' días en tu plan')+
+routineDays(options,selected)+routineCard(plan)+
+button('Ver rutina','openPlan('+selected+')','primary wide')+
+(state.work?row('Sesión en curso','Volvé al ejercicio que estabas registrando','start()'):'');
 break;
 case 'rutina':
-html=heading('Detalle de rutina',esc(plan[0]),planInfo(plan))+plan[1].map((name,i)=>row(esc(name),'Ejercicio '+(i+1),'inspect('+catalog.findIndex(x=>x.name===name)+')')).join('')+button(state.work?'Retomar sesión activa':'Empezar esta rutina','start()','primary wide');
+html=route('‹ Rutinas','rutinas','back-link')+heading('Día '+(selected+1),esc(plan[0].replace(/^Día \d+ · /,'')),planInfo(plan))+
+routineCard(plan)+
+'<details class="card routine-details"><summary>Ver el orden de los '+plan[1].length+' ejercicios</summary><ol>'+
+plan[1].map(name=>'<li>'+esc(name)+'</li>').join('')+'</ol></details>'+
+button(state.work?'Retomar sesión activa':'Empezar esta rutina','start()','primary wide');
 break;
-case 'entreno':{
-const done=state.work.items.reduce((n,x)=>n+x.sets.filter(s=>s.done).length,0);
-const total=state.work.items.reduce((n,x)=>n+x.sets.length,0);
-html=heading('Sesión activa',esc(state.work.title),done+' de '+total+' series registradas')+'<div class="bar"><i style="width:'+done/total*100+'%"></i></div>'+state.work.items.map((x,i)=>row(esc(x.name),x.sets.filter(s=>s.done).length+'/'+x.sets.length+' series','openItem('+i+')')).join('')+button('Guardar sesión','finish()','primary wide');
-break}
+case 'entreno': {
+const next=state.work.items[state.work.idx+1];
+html=heading('Sesión activa',esc(state.work.title), (state.work.idx+1)+' de '+state.work.items.length+' ejercicios')+
+workoutProgress(state.work)+
+'<div class="section-label">Ejercicio actual</div>'+
+'<article class="current-exercise">'+photoMarkup(item.name,'routine-photo',item.name)+'<div><h2>'+esc(item.name)+'</h2><p>'+item.sets.filter(set=>set.done).length+' de '+item.sets.length+' series completas</p></div></article>'+
+button('Registrar series','openItem('+state.work.idx+')','primary wide')+
+(next?row('Siguiente · '+esc(next.name),next.sets.length+' series','openItem('+(state.work.idx+1)+')'):'')+
+(state.work.idx>0?button('‹ Ejercicio anterior','openItem('+(state.work.idx-1)+')','wide'):'')+
+button('Guardar sesión','finish()','wide');
+break;
+}
 case 'series':{
 const prev=lastFor(item.name);
 html=heading('Ejercicio '+(state.work.idx+1)+' de '+state.work.items.length,esc(item.name),'Carga en kg. Objetivo orientativo: '+(item.suggestedReps||8)+' reps por serie.')+
 card('Última vez','<p>'+(prev?summary(prev):'Todavía no tenés registros para este ejercicio.')+'</p>'+(prev?button('Copiar última sesión','copyPrevious()','wide'):''))+
 '<section class="card"><div class="sets"><small>Serie</small><small>kg</small><small>Reps</small><small>Lista</small></div>'+item.sets.map((s,i)=>'<div class="sets"><strong>'+(i+1)+'</strong><input aria-label="Peso serie '+(i+1)+'" type="number" min="0" step="any" value="'+esc(s.kg)+'" '+(s.done?'disabled':'')+' onchange="setField('+i+',\'kg\',this.value)"><input aria-label="Repeticiones serie '+(i+1)+'" type="number" min="1" value="'+esc(s.reps)+'" '+(s.done?'disabled':'')+' onchange="setField('+i+',\'reps\',this.value)"><button aria-label="'+(s.done?'Reabrir':'Completar')+' serie '+(i+1)+'" class="'+(s.done?'set-done':'')+'" onclick="mark('+i+')">'+(s.done?'✓':'+')+'</button></div>').join('')+'</section>'+
-'<div class="split">'+route('Ver sesión','entreno')+button('Ver secuencia de fotos','techniqueFromSession()')+(item.sets.some(s=>s.done)?'':route('Sustituir ejercicio','cambio'))+'</div>';
+'<div class="split">'+route('Ver sesión','entreno')+button('Ver demostración','techniqueFromSession()')+(item.sets.some(s=>s.done)?'':route('Sustituir ejercicio','cambio'))+'</div>';
 break}
 case 'descanso':
 html=heading('Entre series','Descanso',esc(item.name))+card('Temporizador','<div class="timer"><div id="clock" class="clock">'+clock()+'</div><p>'+restLength()+' segundos configurados</p></div><div class="split">'+button(state.work?.timer?.paused?'Continuar':'Pausar','pause()')+button('+15 s','addRest()')+button('Reiniciar','resetTimer();render()')+'</div>')+route('Volver a mis series','series','primary wide');
 break;
 case 'catalogo':
-html='<section class="hero catalog-hero">'+heading('Biblioteca','Ejercicios','Buscá por nombre o filtrá por grupo muscular.')+'</section>'+'<label>Buscar ejercicio<input type="search" placeholder="Ej. press, sentadilla…" oninput="query=this.value;catalogRows()" value="'+esc(query)+'"></label><label>Grupo muscular<select onchange="filter=this.value;catalogRows()"><option value="">Todos</option>'+choices(Object.keys(groups),filter)+'</select></label><div id="results"></div>';
+html=heading('','Ejercicios','Biblioteca de '+catalog.length+' movimientos')+
+'<label class="catalog-search">Buscar ejercicio<input type="search" placeholder="Ej. press, sentadilla…" oninput="updateCatalog(\'query\',this.value)" value="'+esc(query)+'"></label>'+
+'<label>Grupo muscular<select onchange="updateCatalog(\'group\',this.value)"><option value="">Todos</option>'+choices(Object.keys(groups),filter)+'</select></label><div id="results" tabindex="-1"></div>';
 break;
 case 'ejercicio':{
 const near=catalog.map((e,i)=>({...e,i})).filter(e=>e.group===ex.group&&e.i!==chosen).sort((a,b)=>Math.abs(a.i-chosen)-Math.abs(b.i-chosen)).slice(0,2);
 const techniques={'Press plano con mancuernas':['Banco plano y mancuernas','Apoyá los pies y estabilizá los hombros. Bajá ambas mancuernas con control y empujá sin rebotar.'],'Sentadilla goblet':['Mancuerna o pesa rusa','Sostené la carga cerca del pecho. Descendé con los pies apoyados y mantené las rodillas en línea con los dedos.'],'Jalón al pecho':['Polea alta','Ajustá el apoyo de muslos, llevá los codos hacia abajo y controlá el retorno.']};
 const technique=techniques[ex.name];
-html=heading(esc(ex.group),esc(ex.name),'Ficha de ejercicio')+demoMarkup(ex.name)+(technique?card('Equipo y ejecución','<p><strong>'+technique[0]+'</strong><br>'+technique[1]+'</p>'):'')+card('Explorá el mismo grupo',near.map(e=>row(esc(e.name),esc(e.group),'inspect('+e.i+')')).join(''))+route(exerciseBack==='series'?'Volver a mis series':'Volver al catálogo',exerciseBack,'wide');
+html=route(exerciseBack==='series'?'‹ Registro de series':'‹ Ejercicios',exerciseBack,'back-link')+heading(esc(ex.group),esc(ex.name),'')+demoMarkup(ex.name)+(technique?card('Equipo y ejecución','<p><strong>'+technique[0]+'</strong><br>'+technique[1]+'</p>'):'')+card('Explorá el mismo grupo',near.map(e=>row(esc(e.name),esc(e.group),'inspect('+e.i+')')).join(''))+route(exerciseBack==='series'?'Volver a mis series':'Volver al catálogo',exerciseBack,'wide');
 break}
 case 'cambio':{
 const index=catalog.findIndex(x=>x.name===item.name), group=catalog[index].group;
@@ -339,7 +396,7 @@ const m=state.measures[0], cutoff=new Date(iso()+'T00:00:00');cutoff.setDate(cut
 const week=state.measures.filter(v=>new Date(v.date+'T00:00:00')>=cutoff);
 const latest=state.history[0], seen=new Set();
 const lifting=state.history.flatMap(s=>s.items.map(item=>({item,date:s.date}))).filter(({item})=>{if(seen.has(item.name))return false;seen.add(item.name);return true}).slice(0,8);
-html=heading('Seguimiento','Tu progreso','Revisá medidas corporales y cargas registradas.')+'<div class="grid">'+metric('Peso medio · últimos 7 días',week.length?fmt(week.reduce((n,x)=>n+x.kg,0)/week.length)+' kg':'—')+metric('Última cintura',m?fmt(m.waist)+' cm':'—')+'</div>'+
+html=heading('','Progreso','Revisá medidas corporales y cargas registradas.')+'<div class="grid">'+metric('Peso medio · últimos 7 días',week.length?fmt(week.reduce((n,x)=>n+x.kg,0)/week.length)+' kg':'—')+metric('Última cintura',m?fmt(m.waist)+' cm':'—')+'</div>'+
 route('Registrar medidas','medidas','primary wide')+
 card('Cargas recientes',lifting.length?lifting.map(({item,date})=>'<p><strong>'+esc(item.name)+'</strong><br>'+date+' · '+summary(item)+'</p>').join('<br>'):'<p>Tus ejercicios aparecerán al guardar una sesión.</p>')+
 (latest?row('Última sesión',esc(latest.title),"go('resumen')"):'')+
@@ -349,7 +406,7 @@ case 'medidas':
 html=heading('Seguimiento','Registrar medidas','Una medición por fecha. Si ya existe, se actualiza.')+'<form class="card" onsubmit="measure(event)"><label>Fecha<input type="date" name="date" required max="'+iso()+'" value="'+iso()+'"></label><label>Peso en kg<input type="number" name="kg" required min="1" step="0.01" placeholder="Ej. 105,5"></label><label>Cintura en cm<input type="number" name="waist" required min="1" step="0.01" placeholder="Ej. 99,0"></label><button class="primary wide">Guardar medición</button></form>';
 break;
 case 'inbody':
-html=heading('Composición corporal','Historial InBody','Compará cada prueba usando su equipo y las unidades originales.')+
+html=heading('','InBody','Historial de composición corporal')+(state.scans.length?'':card('Tu primera evaluación','<p>Guardá los datos de tu informe para compararlos en el tiempo.</p>'))+
 [...state.scans.map(x=>x.entry),...scans.slice().reverse()].map(([date,model,height,weight,muscle,pct,fat,visceral])=>card(esc(date),'<p>InBody '+esc(model)+' · '+height+' cm · '+fmt(weight)+' kg</p><div class="grid">'+metric('Músculo estimado',fmt(muscle)+' kg')+metric('Grasa corporal',fmt(pct)+' %')+'</div><p>Grasa estimada '+fmt(fat)+' kg · Visceral '+esc(visceral)+'</p>')).join('')+
 '<details class="card"><summary>Registrar prueba InBody</summary><form onsubmit="addScan(event)"><label>Fecha<input type="date" name="when" required max="'+iso()+'"></label><label>Modelo<input name="model" required placeholder="Ej. 270"></label><div class="grid"><label>Estatura (cm)<input name="height" type="number" min="1" required></label><label>Peso (kg)<input name="weight" type="number" min="1" step="0.01" required></label><label>Músculo esquelético (kg)<input name="muscle" type="number" min="0" step="0.01" required></label><label>Grasa corporal (%)<input name="fatPct" type="number" min="0" max="100" step="0.01" required></label><label>Grasa corporal (kg)<input name="fatKg" type="number" min="0" step="0.01" required></label><label>Grasa visceral<input name="visceral" placeholder="Ej. Nivel 9"></label></div><button class="primary wide">Guardar prueba</button></form></details>';
 
@@ -357,8 +414,12 @@ break;
 }
 document.title=titles[page]+' · SERIE';
 main.innerHTML=html+'<p class="notice" id="notice" role="status"></p>';
+document.querySelector('#nav').hidden=page==='inicio';
+document.querySelector('#settings-icon').hidden=page==='inicio';
+main.querySelector('h1')?.setAttribute('tabindex','-1');
 const active={rutina:'rutinas',entreno:'hoy',series:'hoy',descanso:'hoy',cambio:'hoy',ejercicio:'catalogo',medidas:'progreso',resumen:'progreso'}[page]||page;
 document.querySelector('#nav').innerHTML=tabs.map(([id,,label])=>route(icon(id)+label,id,id===active?'active':'')).join('');
+document.querySelector('#nav .active')?.setAttribute('aria-current','page');
 catalogRows();
 }
 go(pages.includes(location.hash.slice(1))?location.hash.slice(1):'hoy');
